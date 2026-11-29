@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — Build, Break, Deliver</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1c2733; font-family: "Segoe UI", system-ui, sans-serif; }
+  #wrap { display: flex; flex-direction: column; height: 100vh; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; background: #87b7d9; }
+  #hud { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; align-items: stretch; pointer-events: none; }
+  .panel { background: rgba(16, 26, 36, 0.82); color: #eef4f8; border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 8px 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+  #titleBox h1 { margin: 0; font-size: 19px; letter-spacing: 0.5px; color: #ffd76a; }
+  #titleBox p { margin: 2px 0 0; font-size: 12px; color: #b9cddb; }
+  #scoreBox { font-size: 13px; line-height: 1.5; min-width: 150px; }
+  #scoreBox b { color: #ffd76a; font-size: 16px; }
+  #challengeBox { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+  .chal { pointer-events: auto; background: rgba(16,26,36,0.82); color: #dfe9f0; border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; cursor: pointer; }
+  .chal.active { background: #2e6f4e; border-color: #7ddba4; color: #fff; font-weight: 700; }
+  #toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(20,32,44,0.92); color: #ffe9a8; border: 1px solid #ffd76a; border-radius: 8px; padding: 8px 16px; font-size: 14px; display: none; pointer-events: none; white-space: nowrap; }
+  #toolbar { flex: 0 0 auto; background: #22303d; border-top: 2px solid #3a4c5d; display: flex; align-items: center; gap: 6px; padding: 8px 10px; flex-wrap: wrap; }
+  .tool { background: #31465a; color: #e8f1f7; border: 1px solid #4a6178; border-radius: 8px; padding: 7px 8px; font-size: 13px; cursor: pointer; min-width: 56px; }
+  .tool:hover { background: #3d5a73; }
+  .tool.active { background: #c98a2b; border-color: #ffd76a; color: #fff; font-weight: 700; }
+  .tool .key { display: block; font-size: 10px; color: #a9c2d4; }
+  .tool.active .key { color: #ffe9a8; }
+  .sep { width: 1px; align-self: stretch; background: #3a4c5d; margin: 2px 4px; }
+  .ctl { display: flex; flex-direction: column; gap: 2px; color: #c8d9e6; font-size: 11px; padding: 0 6px; }
+  .ctl input[type="range"] { width: 96px; accent-color: #ffd76a; }
+  .act { background: #2e6f4e; border-color: #7ddba4; }
+  .act.danger { background: #7a2e2e; border-color: #e08a8a; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #help { position: absolute; bottom: 10px; left: 10px; color: rgba(255,255,255,0.85); font-size: 11.5px; background: rgba(16,26,36,0.55); padding: 5px 9px; border-radius: 6px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="1280" height="720" aria-label="Tumbleworks physics sandbox: build structures from beams, balls, wheels, ropes and springs, then deliver the golden cargo orb"></canvas>
+    <div id="hud">
+      <div class="panel" id="titleBox"><h1>🏗️ TUMBLEWORKS</h1><p>Build it. Break it. Deliver the orb.</p></div>
+      <div class="panel" id="scoreBox">Score <b id="score">0</b> &nbsp;•&nbsp; <span id="goalLine">Bridge the gap!</span><br><span id="subLine">Drag to place beams — snap to joints</span></div>
+    </div>
+    <div id="challengeBox">
+      <button class="chal active" data-chal="bridge">🌉 Bridge the Gap</button>
+      <button class="chal" data-chal="tower">🗼 Sky Tower</button>
+      <button class="chal" data-chal="free">🎡 Free Build</button>
+    </div>
+    <div id="toast"></div>
+    <div id="help">Drag = build • Right-drag / Grab = move parts • Scroll = zoom • Space = play/pause • Q = quake • Z = undo • C = clear</div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div id="toolbar">
+    <button class="tool active" data-tool="beam">🪵 Beam<span class="key">1 · drag</span></button>
+    <button class="tool" data-tool="ball">⚙️ Steel Ball<span class="key">2 · click</span></button>
+    <button class="tool" data-tool="wheel">🛞 Wheel<span class="key">3 · click</span></button>
+    <button class="tool" data-tool="rope">🪢 Rope<span class="key">4 · drag</span></button>
+    <button class="tool" data-tool="spring">〰️ Spring<span class="key">5 · drag</span></button>
+    <button class="tool" data-tool="anchor">⚓ Anchor<span class="key">6 · click</span></button>
+    <button class="tool" data-tool="grab">✋ Grab<span class="key">7 · drag</span></button>
+    <button class="tool" data-tool="erase">🧽 Eraser<span class="key">8 · click</span></button>
+    <div class="sep"></div>
+    <button class="tool act" id="playBtn">⏸ Pause<span class="key">Space</span></button>
+    <button class="tool act" id="quakeBtn">🌋 Quake<span class="key">Q</span></button>
+    <button class="tool act" id="driveBtn">🚗 Drive: OFF<span class="key">D</span></button>
+    <button class="tool" id="undoBtn">↩ Undo<span class="key">Z</span></button>
+    <button class="tool act danger" id="clearBtn">🗑 Clear<span class="key">C</span></button>
+    <div class="sep"></div>
+    <label class="ctl">Gravity <span id="gravVal">1.0×</span><input id="gravSlider" type="range" min="0" max="200" value="100"></label>
+    <label class="ctl">Wind <span id="windVal">0</span><input id="windSlider" type="range" min="-100" max="100" value="0"></label>
+    <label class="ctl">Sound <span id="sndVal">ON</span><input id="sndToggle" type="checkbox" checked></label>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
